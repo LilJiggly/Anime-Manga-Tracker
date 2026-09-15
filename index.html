@@ -1,0 +1,95 @@
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Anime &amp; Manga Tracker</title>
+    <meta
+      name="description"
+      content="Personal anime watching and manga reading progress tracker."
+    />
+
+    <link rel="stylesheet" href="./css/base.css" />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+
+  <body>
+    <header>
+      <nav class="container">
+        <h1>Anime / Manga Tracker</h1>  
+        <ul>
+          <li id="auth-status">Checking sign-in…</li>
+          <li>
+            <button id="login-btn" hidden>Sign in with Google</button>
+            <button id="logout-btn" class="secondary" hidden>Sign out</button>
+          </li>
+        </ul>
+      </nav>
+    </header>
+
+    <main class="container" id="app" hidden>
+      <section id="controls-bar">
+        <div id="search-wrap">
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Search AniList to add a title…"
+          />
+          <div id="search-dropdown" hidden>
+            <p id="search-status" class="text-muted" hidden></p>
+            <div id="search-results" class="list"></div>
+          </div>
+        </div>
+        <div id="media-tabs">
+          <button data-media="ANIME" class="tab-btn contrast" aria-current="true">
+            Anime
+          </button>
+          <button data-media="MANGA" class="tab-btn contrast" aria-current="false">Manga</button>
+        </div>
+        <button id="nsfw-toggle" class="secondary" type="button">🔞 NSFW: Off</button>
+      </section>
+        <div id="status-bar">
+          <div id="status-filters">
+            <!-- populated by scripts.js, options differ for anime/manga -->
+          </div>
+          <div class="flex width">
+            <select id="sort-select">
+              <option value="title-asc">Title (A–Z)</option>
+              <option value="title-desc">Title (Z–A)</option>
+              <option value="score-desc">Score (highest)</option>
+              <option value="score-asc">Score (lowest)</option>
+              <option value="progress-desc">Progress (most)</option>
+              <option value="total-desc">Episodes/chapters (most)</option>
+            </select>
+            <input
+              type="search"
+              id="list-search-input"
+              placeholder="Filter your list…"
+            />
+          </div>
+        </div>
+
+      <section id="list-section">
+        <div id="list" class="grid"></div>
+      </section>
+    </main>
+
+    <p class="container" id="signed-out-message">
+      Sign in to view and manage your list.
+    </p>
+
+    <dialog id="confirm-dialog">
+      <p id="confirm-message">Are you sure?</p>
+      <div id="confirm-actions">
+        <button id="confirm-cancel" class="secondary">Cancel</button>
+        <button id="confirm-ok" class="contrast">Remove</button>
+      </div>
+    </dialog>
+
+    <div id="toast" role="status" hidden></div>
+
+    <script type="module" src="./js/scripts.js"></script>
+  </body>
+</html>
