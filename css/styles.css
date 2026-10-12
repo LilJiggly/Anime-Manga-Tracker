@@ -94,6 +94,64 @@ main {
 
 #sort-select {
   width: 100%;
+  max-width: 326px;
+}
+
+#bg-picker-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+#bg-picker-btn {
+  width: auto;
+}
+
+#bg-picker[hidden] {
+  display: none;
+}
+
+#bg-picker {
+  position: absolute;
+  margin-top: var(--space-2);
+  top: calc(100% + var(--space-2));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  width: 16rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.bg-option {
+  aspect-ratio: 1/1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  background-size: cover;
+  background-position: center;
+  /* transition: none !important; */
+}
+
+/* Hovering must not touch `background` (the shorthand `button:hover` uses) —
+   that resets background-image to none, which is what caused the flicker. */
+.bg-option:hover {
+  border-color: var(--color-primary);
+  background-size: cover;
+  background-position: center;
+}
+
+.bg-option[aria-current="true"] {
+  border-color: var(--color-primary);
 }
 
 .entry-card {
@@ -381,17 +439,26 @@ dialog#confirm-dialog::backdrop {
   width: auto;
 }
 
+#nsfw-toggle {
+  display: none;
+}
+
 /* Desktop is the default (no media query — styles above apply as-is): 4 grid columns. */
 
 /* Tablet and down: 3 grid columns. */
 @media (max-width: 1023px) {
 
   .grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 
   html {
     font-size: 95%; /* Shrinks the base size. Now 1rem = 12.8px */
+  }
+
+   #bg-picker {
+    left: unset;
+    right: 0;
   }
 }
 
@@ -424,6 +491,7 @@ dialog#confirm-dialog::backdrop {
     max-width: 25%;
     height: auto;
   }
+
 }
 
 @media (max-width: 536px) {
@@ -433,5 +501,12 @@ dialog#confirm-dialog::backdrop {
   }
   html {
     font-size: 85%; /* Shrinks the base size. Now 1rem = 12.8px */
+  }
+  .fdc {
+    flex-direction: column;
+  }
+  #sort-select {
+    width: 100%;
+    max-width: unset;
   }
 }

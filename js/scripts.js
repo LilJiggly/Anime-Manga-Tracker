@@ -2,6 +2,7 @@
 
 import { login, logout, watchAuth, watchList, upsertEntry, deleteEntry } from "./firebase.js";
 import { searchMedia } from "./anilist.js";
+import { BACKGROUND_FILES, backgroundLabel } from "./backgrounds.js";
 
 const STATUS_LABELS = {
   ANIME: {
@@ -35,6 +36,9 @@ const els = {
   tabBtns: document.querySelectorAll(".tab-btn"),
   nsfwToggle: document.getElementById("nsfw-toggle"),
   listSearchInput: document.getElementById("list-search-input"),
+  bgPickerWrap: document.getElementById("bg-picker-wrap"),
+  bgPickerBtn: document.getElementById("bg-picker-btn"),
+  bgPicker: document.getElementById("bg-picker"),
   statusFilters: document.getElementById("status-filters"),
   sortSelect: document.getElementById("sort-select"),
   list: document.getElementById("list"),
@@ -86,6 +90,60 @@ els.nsfwToggle.addEventListener("click", () => {
   savePreference("nsfw", String(showNsfw));
   updateNsfwToggle();
   renderSearchResults(lastSearchResults);
+});
+
+// --- Background picker ---
+
+const BACKGROUNDS_PATH = "./images/backgrounds/";
+let currentBg = loadPreference("bg", "default");
+
+function renderBgPicker() {
+  els.bgPicker.innerHTML = "";
+
+  const defaultBtn = document.createElement("button");
+  defaultBtn.className = "bg-option";
+  defaultBtn.dataset.bg = "default";
+  defaultBtn.title = "Default";
+  els.bgPicker.appendChild(defaultBtn);
+
+  BACKGROUND_FILES.forEach((filename) => {
+    const btn = document.createElement("button");
+    btn.className = "bg-option";
+    btn.dataset.bg = filename;
+    btn.title = backgroundLabel(filename);
+    btn.style.backgroundImage = `url("${BACKGROUNDS_PATH}${filename}")`;
+    els.bgPicker.appendChild(btn);
+  });
+
+  els.bgPicker.querySelectorAll(".bg-option").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentBg = btn.dataset.bg;
+      savePreference("bg", currentBg);
+      applyBg();
+      els.bgPicker.hidden = true;
+    });
+  });
+}
+
+function applyBg() {
+  document.body.style.backgroundImage = currentBg === "default" ? "" : `url("${BACKGROUNDS_PATH}${currentBg}")`;
+  document.body.setAttribute("data-bg", currentBg);
+  els.bgPicker.querySelectorAll(".bg-option").forEach((btn) => {
+    btn.setAttribute("aria-current", btn.dataset.bg === currentBg ? "true" : "false");
+  });
+}
+
+renderBgPicker();
+applyBg();
+
+els.bgPickerBtn.addEventListener("click", () => {
+  els.bgPicker.hidden = !els.bgPicker.hidden;
+});
+
+document.addEventListener("click", (e) => {
+  if (!els.bgPicker.hidden && !els.bgPickerWrap.contains(e.target)) {
+    els.bgPicker.hidden = true;
+  }
 });
 
 // --- Toast ---

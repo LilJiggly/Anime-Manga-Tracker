@@ -139,6 +139,16 @@ body {
   line-height: var(--line-height);
   color: var(--color-text);
   background: var(--color-bg);
+  min-height: 100vh;
+  background-repeat: no-repeat;
+}
+
+/* Background image itself is set inline (js/scripts.js) since the picker's
+   options come from js/backgrounds.js rather than a fixed set of names. */
+body[data-bg]:not([data-bg="default"]) {
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
 }
 
 a {
@@ -209,6 +219,7 @@ button {
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-primary-contrast);
+  width: fit-content;
 }
 
 button:hover {
@@ -295,7 +306,7 @@ article {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-4);
 }
 

@@ -47,14 +47,20 @@
             Anime
           </button>
           <button data-media="MANGA" class="tab-btn contrast" aria-current="false">Manga</button>
+          <button id="nsfw-toggle" class="secondary" type="button">🔞 NSFW: Off</button>
         </div>
-        <button id="nsfw-toggle" class="secondary" type="button">🔞 NSFW: Off</button>
+        <div id="bg-picker-wrap">
+          <button id="bg-picker-btn" class="secondary" type="button">🖼️ Background</button>
+          <div id="bg-picker" hidden>
+            <!-- populated by scripts.js from js/backgrounds.js -->
+          </div>
+        </div>
       </section>
         <div id="status-bar">
           <div id="status-filters">
             <!-- populated by scripts.js, options differ for anime/manga -->
           </div>
-          <div class="flex width">
+          <div class="flex width fdc">
             <select id="sort-select">
               <option value="title-asc">Title (A–Z)</option>
               <option value="title-desc">Title (Z–A)</option>
