@@ -143,12 +143,20 @@ body {
   background-repeat: no-repeat;
 }
 
-/* Background image itself is set inline (js/scripts.js) since the picker's
-   options come from js/backgrounds.js rather than a fixed set of names. */
-body[data-bg]:not([data-bg="default"]) {
-  background-size: cover;
+/* The picked image (set inline by js/scripts.js) lives on its own screen-sized
+   layer: iOS ignores background-attachment: fixed, which made the image rescale
+   whenever the page height changed. lvh stays put when the toolbar collapses. */
+#bg-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
   background-position: center;
-  background-attachment: fixed;
+  background-size: cover;
+  pointer-events: none;
 }
 
 a {
@@ -301,7 +309,7 @@ article {
   width: 100%;
   max-width: var(--container-max-width);
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--space-2);
 }
 
 .grid {

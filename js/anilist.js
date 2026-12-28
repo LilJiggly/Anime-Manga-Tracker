@@ -63,6 +63,20 @@ async function graphql(query, variables) {
   return data;
 }
 
+const DETAILS_QUERY = `
+  query ($ids: [Int]) {
+    Page(perPage: 50) {
+      media(id_in: $ids) { id averageScore meanScore description(asHtml: false) siteUrl }
+    }
+  }
+`;
+
+// Community score and description for titles already on the list (max 50 per request).
+export async function fetchDetails(ids) {
+  const data = await graphql(DETAILS_QUERY, { ids });
+  return data.Page.media;
+}
+
 // 0 = a title/synonym starts with the term, 1 = contains it elsewhere, 2 = no direct match.
 function matchScore(media, term) {
   const candidates = [media.title.romaji, media.title.english, media.title.native, ...(media.synonyms ?? [])]

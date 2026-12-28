@@ -16,6 +16,7 @@
   </head>
 
   <body>
+    <div id="bg-layer" aria-hidden="true"></div>
     <header>
       <nav class="container">
         <h1>Anime / Manga Tracker</h1>  
@@ -75,6 +76,20 @@
               placeholder="Filter your list…"
             />
           </div>
+          <div id="view-toggle" role="group" aria-label="Card view">
+            <button class="view-btn secondary" type="button" data-view="lines" title="Lines" aria-label="Lines">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="18" height="2.4" rx="0.8"/><rect x="3" y="7" width="18" height="2.4" rx="0.8"/><rect x="3" y="11" width="18" height="2.4" rx="0.8"/><rect x="3" y="15" width="18" height="2.4" rx="0.8"/><rect x="3" y="19" width="18" height="2.4" rx="0.8"/></svg>
+            </button>
+            <button class="view-btn secondary" type="button" data-view="posters" title="Small posters" aria-label="Small posters">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg>
+            </button>
+            <button class="view-btn secondary" type="button" data-view="large" title="Large cards" aria-label="Large cards">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+            </button>
+            <button class="view-btn secondary" type="button" data-view="detail" title="Detailed list" aria-label="Detailed list">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3.5" width="4" height="4" rx="1"/><rect x="9" y="3.5" width="12" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="9" y="10" width="12" height="4" rx="1"/><rect x="3" y="16.5" width="4" height="4" rx="1"/><rect x="9" y="16.5" width="12" height="4" rx="1"/></svg>
+            </button>
+          </div>
         </div>
 
       <section id="list-section">
@@ -85,6 +100,11 @@
     <p class="container" id="signed-out-message">
       Sign in to view and manage your list.
     </p>
+
+    <dialog id="details-dialog">
+      <button id="details-close" class="secondary" type="button" aria-label="Close">✕</button>
+      <div id="details-content"></div>
+    </dialog>
 
     <dialog id="confirm-dialog">
       <p id="confirm-message">Are you sure?</p>

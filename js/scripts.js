@@ -1,7 +1,7 @@
 // App entry point: wires auth, Firestore sync, AniList search, and rendering together.
 
 import { login, logout, watchAuth, watchList, upsertEntry, deleteEntry } from "./firebase.js";
-import { searchMedia } from "./anilist.js";
+import { searchMedia, fetchDetails } from "./anilist.js";
 import { BACKGROUND_FILES, backgroundLabel } from "./backgrounds.js";
 
 const STATUS_LABELS = {
@@ -47,6 +47,10 @@ const els = {
   confirmCancel: document.getElementById("confirm-cancel"),
   confirmOk: document.getElementById("confirm-ok"),
   toast: document.getElementById("toast"),
+  viewBtns: document.querySelectorAll(".view-btn"),
+  bgLayer: document.getElementById("bg-layer"),
+  detailsDialog: document.getElementById("details-dialog"),
+  detailsContent: document.getElementById("details-content"),
 };
 
 // Remember the last-used tab/filter/sort across reloads — this is a
@@ -126,8 +130,7 @@ function renderBgPicker() {
 }
 
 function applyBg() {
-  document.body.style.backgroundImage = currentBg === "default" ? "" : `url("${BACKGROUNDS_PATH}${currentBg}")`;
-  document.body.setAttribute("data-bg", currentBg);
+  els.bgLayer.style.backgroundImage = currentBg === "default" ? "" : `url("${BACKGROUNDS_PATH}${currentBg}")`;
   els.bgPicker.querySelectorAll(".bg-option").forEach((btn) => {
     btn.setAttribute("aria-current", btn.dataset.bg === currentBg ? "true" : "false");
   });
@@ -211,6 +214,30 @@ els.sortSelect.addEventListener("change", () => {
   currentSort = els.sortSelect.value;
   savePreference("sort", currentSort);
   renderList();
+});
+
+// --- Card view ---
+
+let currentView = loadPreference("cardView", "large");
+
+// The dialog gets the view too: it shows the controls a smaller card leaves out.
+function applyView() {
+  els.list.dataset.view = currentView;
+  els.detailsDialog.dataset.view = currentView;
+  els.viewBtns.forEach((btn) => {
+    const active = btn.dataset.view === currentView;
+    btn.classList.toggle("secondary", !active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+applyView();
+
+els.viewBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentView = btn.dataset.view;
+    savePreference("cardView", currentView);
+    applyView();
+  });
 });
 
 function sortEntries(list) {
@@ -333,8 +360,151 @@ function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
+function starsHtml(entry) {
+  return `<div class="stars">${[1, 2, 3, 4, 5]
+    .map((n) => `<span class="star" data-value="${n}">${n <= (entry.score ?? 0) ? "★" : "☆"}</span>`)
+    .join("")}</div>`;
+}
+
+function statusHtml(entry) {
+  const labels = STATUS_LABELS[entry.mediaType];
+  return `<label>
+    Status
+    <select class="status-select">
+      ${Object.keys(labels)
+        .map((s) => `<option value="${s}" ${s === entry.status ? "selected" : ""}>${labels[s]}</option>`)
+        .join("")}
+    </select>
+  </label>`;
+}
+
+function progressHtml(entry) {
+  const total = entry.totalUnits ?? null;
+  const progress = entry.progress ?? 0;
+  const locked = entry.status === "COMPLETED" ? "disabled" : "";
+  return `<div class="progress-controls">
+    <button class="progress-step secondary" data-delta="-1" ${locked}>−</button>
+    <input
+      type="number"
+      class="progress-input"
+      min="0"
+      ${total ? `max="${total}"` : ""}
+      value="${progress}"
+      aria-label="Current ${UNIT_LABEL[entry.mediaType]}"
+      ${locked}
+    />
+    <button class="progress-step secondary" data-delta="1" ${locked}>+</button>
+    ${total ? `<span class="progress-total">/ ${total}${entry.totalUnitsEstimated ? " (est.)" : ""}</span>` : ""}
+  </div>`;
+}
+
+function watchedHtml(entry) {
+  const isCompleted = entry.status === "COMPLETED";
+  const label = WATCHED_LABEL[entry.mediaType];
+  return `<button class="watched-toggle ${isCompleted ? "" : "secondary"}">${
+    isCompleted ? `✓ ${capitalize(label)}` : `Mark as ${label}`
+  }</button>`;
+}
+
+function totalOverrideHtml(entry) {
+  return `<div class="total-override">${
+    entry.totalUnits
+      ? `<button class="edit-total-btn secondary">Edit total</button>`
+      : `<input type="number" class="total-input" min="1" placeholder="Total ${UNIT_LABEL[entry.mediaType]}s?" />
+         <button class="total-save secondary">Set</button>`
+  }</div>`;
+}
+
+// --- AniList details (community score + description) ---
+
+const detailsCache = new Map();
+const detailsRequested = new Set();
+const DESCRIPTION_LIMIT = 360;
+let openDetailsId = null;
+
+function scoreText(anilistId) {
+  const details = detailsCache.get(anilistId);
+  const score = details?.averageScore ?? details?.meanScore;
+  return score ? `AniList ${score}%` : "";
+}
+
+// AniList descriptions contain HTML, so reduce them to plain text before showing them.
+function shortDescription(html) {
+  const doc = new DOMParser().parseFromString((html ?? "").replace(/<br\s*\/?>/gi, " "), "text/html");
+  const text = doc.body.textContent.replace(/\s+/g, " ").trim();
+  if (text.length <= DESCRIPTION_LIMIT) return text;
+  return `${text.slice(0, text.lastIndexOf(" ", DESCRIPTION_LIMIT))}…`;
+}
+
+async function loadDetails() {
+  const missing = entries.map((e) => e.anilistId).filter((id) => !detailsRequested.has(id));
+  missing.forEach((id) => detailsRequested.add(id));
+  for (let i = 0; i < missing.length; i += 50) {
+    const ids = missing.slice(i, i + 50);
+    try {
+      (await fetchDetails(ids)).forEach((media) => detailsCache.set(media.id, media));
+    } catch (err) {
+      console.error(err);
+      ids.forEach((id) => detailsRequested.delete(id));
+    }
+    // Updated in place so a half-typed note isn't wiped by a re-render.
+    els.list.querySelectorAll(".community-score").forEach((el) => {
+      el.textContent = scoreText(Number(el.dataset.id));
+    });
+    renderDetails();
+  }
+}
+
+function renderDetails() {
+  if (openDetailsId === null) return;
+  const entry = entries.find((e) => e.anilistId === openDetailsId);
+  if (!entry) {
+    els.detailsDialog.close();
+    return;
+  }
+  if (els.detailsContent.contains(document.activeElement) && document.activeElement.matches("textarea")) return;
+
+  const details = detailsCache.get(entry.anilistId);
+  els.detailsContent.innerHTML = `
+    <h3>${entry.title}</h3>
+    <p class="community-score text-muted"></p>
+    <p class="details-description"></p>
+    <a class="details-link" target="_blank" rel="noopener" hidden>Read more on AniList</a>
+    <div class="details-extra">
+      ${statusHtml(entry)}
+      ${progressHtml(entry)}
+      ${watchedHtml(entry)}
+      ${starsHtml(entry)}
+      <textarea class="notes" placeholder="Notes…"></textarea>
+      ${totalOverrideHtml(entry)}
+      <button class="remove-btn outline contrast">Remove</button>
+    </div>
+  `;
+  els.detailsContent.querySelector(".community-score").textContent = scoreText(entry.anilistId);
+  els.detailsContent.querySelector(".details-description").textContent = details
+    ? shortDescription(details.description) || "No description available."
+    : "Description not loaded yet.";
+  if (details?.siteUrl) {
+    const link = els.detailsContent.querySelector(".details-link");
+    link.href = details.siteUrl;
+    link.hidden = false;
+  }
+  els.detailsContent.querySelector(".notes").value = entry.notes ?? "";
+  bindControls(els.detailsContent, entry);
+}
+
+els.detailsDialog.addEventListener("close", () => {
+  openDetailsId = null;
+});
+// A click on the dialog element itself (not its content) is a click on the backdrop.
+els.detailsDialog.addEventListener("click", (e) => {
+  if (e.target === els.detailsDialog) els.detailsDialog.close();
+});
+document.getElementById("details-close").addEventListener("click", () => els.detailsDialog.close());
+
 function renderList() {
-  const labels = STATUS_LABELS[currentMedia];
+  renderDetails();
+  loadDetails();
   const visible = sortEntries(
     entries.filter(
       (e) =>
@@ -355,10 +525,6 @@ function renderList() {
 
     const total = entry.totalUnits ?? null;
     const progress = entry.progress ?? 0;
-    const unitLabel = UNIT_LABEL[entry.mediaType];
-    const watchedLabel = WATCHED_LABEL[entry.mediaType];
-    const isCompleted = entry.status === "COMPLETED";
-    const isEstimatedTotal = Boolean(entry.totalUnitsEstimated);
 
     card.innerHTML = `
       <img src="${entry.coverImage ?? ""}" alt="" class="cover" />
@@ -371,149 +537,122 @@ function renderList() {
       ></progress>
 
       <div class="entry-body">
-        <h3>${entry.title}</h3>
+        <h3 class="entry-title">${entry.title}</h3>
 
-        <label>
-          Status
-          <select class="status-select">
-            ${Object.keys(labels)
-              .map(
-                (s) => `<option value="${s}" ${s === entry.status ? "selected" : ""}>${labels[s]}</option>`
-              )
-              .join("")}
-          </select>
-        </label>
-
-        <div class="progress-controls">
-          <button class="progress-step secondary" data-delta="-1" ${isCompleted ? "disabled" : ""}>−</button>
-          <input
-            type="number"
-            class="progress-input"
-            min="0"
-            ${total ? `max="${total}"` : ""}
-            value="${progress}"
-            aria-label="Current ${unitLabel}"
-            ${isCompleted ? "disabled" : ""}
-          />
-          <button class="progress-step secondary" data-delta="1" ${isCompleted ? "disabled" : ""}>+</button>
-          ${total ? `<span class="progress-total">/ ${total}${isEstimatedTotal ? " (est.)" : ""}</span>` : ""}
+        <div class="entry-meta">
+          <span class="community-score text-muted" data-id="${entry.anilistId}">${scoreText(entry.anilistId)}</span>
+          <button class="details-btn secondary">Details</button>
         </div>
 
-        <div class="total-override">
-          ${
-            total
-              ? `<button class="edit-total-btn secondary">Edit total</button>`
-              : `<input type="number" class="total-input" min="1" placeholder="Total ${unitLabel}s?" />
-                 <button class="total-save secondary">Set</button>`
-          }
+        ${statusHtml(entry)}
+
+        ${progressHtml(entry)}
+
+        ${totalOverrideHtml(entry)}
+        <div class="flex aicenter width">
+          ${watchedHtml(entry)}
+          <button class="remove-btn outline contrast">Remove</button>
         </div>
-          <div class="flex aicenter width">
-        <button class="watched-toggle ${isCompleted ? "" : "secondary"}">${
-          isCompleted ? `✓ ${capitalize(watchedLabel)}` : `Mark as ${watchedLabel}`
-        }</button>
-        <button class="remove-btn outline contrast">Remove</button>
-        </div>
-        <div class="stars" data-score="${entry.score ?? 0}">
-          ${[1, 2, 3, 4, 5]
-            .map((n) => `<span class="star" data-value="${n}">${n <= (entry.score ?? 0) ? "★" : "☆"}</span>`)
-            .join("")}
-        </div>
+        ${starsHtml(entry)}
 
         <textarea class="notes" placeholder="Notes…">${entry.notes ?? ""}</textarea>
 
       </div>
     `;
 
-    function setProgress(value) {
-      const clamped = Math.max(0, total ? Math.min(value, total) : value);
-      const updates = { progress: clamped };
-      // Reaching the last episode/chapter completes the title automatically.
-      if (total && clamped >= total) {
-        updates.status = "COMPLETED";
-      }
-      saveEntry({ ...entry, ...updates });
-    }
-
-    card.querySelector(".status-select").addEventListener("change", (e) => {
-      const status = e.target.value;
-      const updates = { status };
-      // Completing a title with a known total means you've seen/read all of it.
-      if (status === "COMPLETED" && total) {
-        updates.progress = total;
-      }
-      saveEntry({ ...entry, ...updates });
-    });
-
-    card.querySelectorAll(".progress-step").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        setProgress(progress + Number(btn.dataset.delta));
-      });
-    });
-
-    card.querySelector(".progress-input").addEventListener("change", (e) => {
-      setProgress(Number(e.target.value));
-    });
-
-    function saveTotal(value) {
-      const parsed = Number(value);
-      if (!Number.isFinite(parsed) || parsed < 1) return;
-      saveEntry({ ...entry, totalUnits: parsed, totalUnitsEstimated: false });
-    }
-
-    const totalOverride = card.querySelector(".total-override");
-    const totalSaveBtn = totalOverride.querySelector(".total-save");
-    if (totalSaveBtn) {
-      totalSaveBtn.addEventListener("click", () => {
-        saveTotal(totalOverride.querySelector(".total-input").value);
-      });
-    }
-    const editTotalBtn = totalOverride.querySelector(".edit-total-btn");
-    if (editTotalBtn) {
-      editTotalBtn.addEventListener("click", () => {
-        totalOverride.innerHTML = `
-          <input type="number" class="total-input" min="1" value="${total}" />
-          <button class="total-save secondary">Set</button>
-        `;
-        totalOverride.querySelector(".total-save").addEventListener("click", () => {
-          saveTotal(totalOverride.querySelector(".total-input").value);
-        });
-      });
-    }
-
-    card.querySelector(".watched-toggle").addEventListener("click", () => {
-      if (isCompleted) {
-        saveEntry({
-          ...entry,
-          status: IN_PROGRESS_STATUS[entry.mediaType],
-          progress: 0,
-        });
-      } else {
-        const updates = { status: "COMPLETED" };
-        if (total) updates.progress = total;
-        saveEntry({ ...entry, ...updates });
-      }
-    });
-
-    card.querySelectorAll(".star").forEach((star) => {
-      star.addEventListener("click", () => {
-        saveEntry({ ...entry, score: Number(star.dataset.value) });
-      });
-    });
-
-    card.querySelector(".notes").addEventListener("blur", (e) => {
-      saveEntry({ ...entry, notes: e.target.value });
-    });
-
-    card.querySelector(".remove-btn").addEventListener("click", async () => {
-      const confirmed = await confirmAction(`Remove "${entry.title}" from your list?`);
-      if (confirmed) {
-        deleteEntry(currentUser.uid, entry.mediaType, entry.anilistId)
-          .then(() => showToast(`Removed "${entry.title}"`))
-          .catch(console.error);
-      }
+    bindControls(card, entry);
+    card.querySelector(".details-btn").addEventListener("click", () => {
+      openDetailsId = entry.anilistId;
+      renderDetails();
+      els.detailsDialog.showModal();
     });
 
     els.list.appendChild(card);
+  });
+}
+
+// Wires whichever entry controls exist inside root (a card or the details modal).
+function bindControls(root, entry) {
+  const total = entry.totalUnits ?? null;
+  const progress = entry.progress ?? 0;
+  const isCompleted = entry.status === "COMPLETED";
+  const on = (selector, event, handler) => root.querySelector(selector)?.addEventListener(event, handler);
+
+  function setProgress(value) {
+    const clamped = Math.max(0, total ? Math.min(value, total) : value);
+    const updates = { progress: clamped };
+    // Starting a planned title moves it to watching/reading.
+    if (clamped >= 1 && entry.status === "PLANNING") {
+      updates.status = IN_PROGRESS_STATUS[entry.mediaType];
+    }
+    // Reaching the last episode/chapter completes the title automatically.
+    if (total && clamped >= total) {
+      updates.status = "COMPLETED";
+    }
+    saveEntry({ ...entry, ...updates });
+  }
+
+  on(".status-select", "change", (e) => {
+    const status = e.target.value;
+    const updates = { status };
+    // Completing a title with a known total means you've seen/read all of it.
+    if (status === "COMPLETED" && total) {
+      updates.progress = total;
+    }
+    saveEntry({ ...entry, ...updates });
+  });
+
+  root.querySelectorAll(".progress-step").forEach((btn) => {
+    btn.addEventListener("click", () => setProgress(progress + Number(btn.dataset.delta)));
+  });
+  on(".progress-input", "change", (e) => setProgress(Number(e.target.value)));
+
+  function saveTotal(value) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    saveEntry({ ...entry, totalUnits: parsed, totalUnitsEstimated: false });
+  }
+
+  const totalOverride = root.querySelector(".total-override");
+  const bindTotalSave = () => {
+    totalOverride.querySelector(".total-save")?.addEventListener("click", () => {
+      saveTotal(totalOverride.querySelector(".total-input").value);
+    });
+  };
+  bindTotalSave();
+  on(".edit-total-btn", "click", () => {
+    totalOverride.innerHTML = `
+      <input type="number" class="total-input" min="1" value="${total}" />
+      <button class="total-save secondary">Set</button>
+    `;
+    bindTotalSave();
+  });
+
+  on(".watched-toggle", "click", () => {
+    if (isCompleted) {
+      saveEntry({ ...entry, status: IN_PROGRESS_STATUS[entry.mediaType], progress: 0 });
+    } else {
+      const updates = { status: "COMPLETED" };
+      if (total) updates.progress = total;
+      saveEntry({ ...entry, ...updates });
+    }
+  });
+
+  root.querySelectorAll(".star").forEach((star) => {
+    star.addEventListener("click", () => saveEntry({ ...entry, score: Number(star.dataset.value) }));
+  });
+
+  on(".notes", "blur", (e) => {
+    if (e.target.value !== (entry.notes ?? "")) saveEntry({ ...entry, notes: e.target.value });
+  });
+
+  on(".remove-btn", "click", async () => {
+    const confirmed = await confirmAction(`Remove "${entry.title}" from your list?`);
+    if (confirmed) {
+      deleteEntry(currentUser.uid, entry.mediaType, entry.anilistId)
+        .then(() => showToast(`Removed "${entry.title}"`))
+        .catch(console.error);
+    }
   });
 }
 

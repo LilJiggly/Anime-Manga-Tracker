@@ -226,7 +226,7 @@ main {
   /* margin-top: var(--space-2); */
 }
 
-.remove-btn:hover {
+button.remove-btn:hover {
   background: var(--color-danger);
   border-color: var(--color-danger);
   color: #fff;
@@ -408,6 +408,59 @@ progress.progress-bar[data-status-group="dropped"]::-moz-progress-bar {
   background: var(--status-dropped-fill);
 }
 
+.entry-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  font-size: var(--font-size-s);
+}
+
+.details-btn {
+  margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+}
+
+dialog#details-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: min(80vh, fit-content);
+  overflow-y: auto;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
+dialog#details-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+#details-close {
+  float: right;
+  margin-left: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+}
+
+#details-content h3 {
+  margin-bottom: var(--space-2);
+}
+
+#details-content p {
+  margin-bottom: var(--space-3);
+}
+
+/* Only needed where the compact card hides these controls (see the mobile rules). */
+.details-extra {
+  display: none;
+}
+
 dialog#confirm-dialog {
   position: fixed;
   inset: 0;
@@ -497,8 +550,54 @@ dialog#confirm-dialog::backdrop {
 @media (max-width: 536px) {
   .grid {
     /* grid-template-columns: repeat(2, 1fr); */
-    grid-template-columns: repeat(1, 1fr);
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-2);
   }
+
+  /* Compact card: the hidden controls move into the details modal. */
+  .entry-card {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .entry-card .entry-body {
+    gap: var(--space-2);
+  }
+  .entry-card .entry-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+    font-size: var(--font-size-base);
+  }
+  .entry-card label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+    width: 100%;
+    font-size: var(--font-size-s);
+  }
+  .entry-card .progress-controls {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .entry-card .progress-input {
+    width: 3.5em;
+  }
+  .entry-card .stars,
+  .entry-card .notes,
+  .entry-card .total-override,
+  .entry-card .watched-toggle,
+  .entry-card .remove-btn {
+    display: none;
+  }
+  .details-extra {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+
   html {
     font-size: 85%; /* Shrinks the base size. Now 1rem = 12.8px */
   }
@@ -508,5 +607,141 @@ dialog#confirm-dialog::backdrop {
   #sort-select {
     width: 100%;
     max-width: unset;
+  }
+}
+
+/* iOS zooms in on focus when a field's text is under 16px. */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* --- Card views ------------------------------------------------------- */
+
+#view-toggle {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* "large" is the default card. The smaller views leave these to Details. */
+#list:not([data-view="large"]) :is(.total-override, .stars, .notes, .entry-body > .flex, .entry-body > label) {
+  display: none;
+}
+
+dialog:not([data-view="large"]) .details-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+/* Small posters */
+#list[data-view="posters"] {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-2);
+}
+#list[data-view="posters"] .entry-card {
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+#list[data-view="posters"] .cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+}
+#list[data-view="posters"] .progress-controls {
+  display: none;
+}
+
+/* Lines and detailed list: rows */
+#list:is([data-view="lines"], [data-view="detail"]) {
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+/* Detailed list: cover left, info right, progress along the bottom */
+#list[data-view="detail"] .entry-card {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  grid-template-areas:
+    "cover body"
+    "bar bar";
+  gap: var(--space-3);
+}
+#list[data-view="detail"] .cover {
+  grid-area: cover;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+}
+#list[data-view="detail"] .entry-body {
+  grid-area: body;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+#list[data-view="detail"] .progress-bar {
+  grid-area: bar;
+}
+
+/* Lines: text only, one line each where there is room */
+#list[data-view="lines"] {
+  grid-template-columns: 1fr;
+}
+#list[data-view="lines"] .entry-card {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+#list[data-view="lines"] .cover {
+  display: none;
+}
+#list[data-view="lines"] .progress-bar {
+  order: 1;
+  height: 0.25rem;
+}
+#list[data-view="lines"] .entry-body {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
+#list[data-view="lines"] .entry-title {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+#list[data-view="lines"] .entry-meta {
+  width: auto;
+}
+
+#list:not([data-view="large"]) .entry-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+#list:not([data-view="large"]) .entry-meta {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  #list[data-view="posters"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #list[data-view="lines"] .entry-title {
+    flex-basis: 100%;
   }
 }
