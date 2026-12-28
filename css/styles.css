@@ -42,6 +42,7 @@ main {
 
 #search-wrap input#search-input {
   width: 100%;
+  max-width: 416px;
 }
 
 #search-dropdown {
@@ -544,7 +545,9 @@ dialog#confirm-dialog::backdrop {
     max-width: 25%;
     height: auto;
   }
-
+  nav {
+  flex-direction: column;
+  }
 }
 
 @media (max-width: 536px) {
